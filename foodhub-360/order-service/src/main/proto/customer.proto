@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package com.foodhub.customer.grpc;
+
+option java_multiple_files = true;
+option java_package = "com.foodhub.customer.grpc";
+
+service CustomerService {
+rpc getCustomer (GetCustomerRequest) returns (CustomerResponse);
+rpc createCustomer (CreateCustomerRequest) returns (CustomerResponse);
+rpc updateLoyaltyPoints (UpdateLoyaltyPointsRequest) returns (CustomerResponse);
+}
+
+message GetCustomerRequest {
+string customerId = 1;
+}
+
+message CreateCustomerRequest {
+string name = 1;
+string email = 2;
+string phone = 3;
+string password = 4;
+}
+
+message UpdateLoyaltyPointsRequest {
+string customerId = 1;
+int32 points = 2;
+}
+
+message CustomerResponse {
+string customerId = 1;
+string name = 2;
+string email = 3;
+string phone = 4;
+string registrationDate = 5;
+int32 loyaltyPoints = 6;
+string membershipLevel = 7;
+}
+
+
+
+
