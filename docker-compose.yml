@@ -1,81 +1,376 @@
 services:
   postgres:
     image: postgres:13
+    container_name: foodhub-postgres
     environment:
-      POSTGRES_DB: customer_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ${POSTGRES_DB:-customer_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      PGDATA: /var/lib/postgresql/data/pgdata
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    networks:
-      - foodhub-network
-
-  mongodb:
-    image: mongo:6.0
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongo_data:/data/db
+      - postgres_backup:/backup
     networks:
       - foodhub-network
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+
+  mongodb:
+    image: mongo:6.0
+    container_name: foodhub-mongodb
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-order_db}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-}
+    ports:
+      - "${MONGODB_PORT:-27017}:27017"
+    volumes:
+      - mongo_data:/data/db
+      - mongo_backup:/backup
+      - mongo_config:/data/configdb
+    networks:
+      - foodhub-network
+    restart: unless-stopped
+    healthcheck:
+      test: >
+        sh -c "if [ -n \"$$MONGO_INITDB_ROOT_USERNAME\" ] && [ -n \"$$MONGO_INITDB_ROOT_PASSWORD\" ]; then
+          mongosh --username \"$$MONGO_INITDB_ROOT_USERNAME\" --password \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.adminCommand(\"ping\")';
+        else
+          mongosh --eval 'db.adminCommand(\"ping\")';
+        fi"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
 
   redis:
     image: redis:6.2-alpine
+    container_name: foodhub-redis
+    command: >
+      sh -c "if [ -n \"$$REDIS_PASSWORD\" ]; then
+        redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\";
+      else
+        redis-server --appendonly yes;
+      fi"
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+      - redis_backup:/backup
     networks:
       - foodhub-network
+    restart: unless-stopped
+    healthcheck:
+      test: >
+        sh -c "if [ -n \"$$REDIS_PASSWORD\" ]; then
+          redis-cli -a \"$$REDIS_PASSWORD\" ping;
+        else
+          redis-cli ping;
+        fi"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
 
   eureka-server:
-    build: ./foodhub-360/eureka-server
+    build:
+      context: ./foodhub-360
+      dockerfile: eureka-server/Dockerfile
+    container_name: foodhub-eureka-server
     ports:
-      - "8761:8761"
+      - "${EUREKA_PORT:-8761}:8761"
+    environment:
+      SPRING_APPLICATION_NAME: eureka-server
+      SERVER_PORT: 8761
+      EUREKA_INSTANCE_HOSTNAME: ${EUREKA_HOSTNAME:-eureka-server}
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "false"
+      EUREKA_CLIENT_FETCH_REGISTRY: "false"
+      EUREKA_SERVER_ENABLE_SELF_PRESERVATION: "false"
     networks:
       - foodhub-network
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
       interval: 30s
       timeout: 10s
-      retries: 5
+      start_period: 40s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
 
   customer-service:
-    build: ./foodhub-360/customer-service
+    build:
+      context: ./foodhub-360
+      dockerfile: customer-service/Dockerfile
+    container_name: foodhub-customer-service
     ports:
-      - "8081:8081"
+      - "${CUSTOMER_SERVICE_PORT:-8081}:8081"
+      - "${CUSTOMER_SERVICE_GRPC_PORT:-9090}:9090"
     depends_on:
-      - postgres
-      - redis
-      - eureka-server
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/customer_db
-      SPRING_REDIS_HOST: redis
+      # Spring Application
+      SPRING_APPLICATION_NAME: customer-service
+      SERVER_PORT: 8081
+      
+      # Database Configuration
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-customer_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_DDL_AUTO:-update}
+      SPRING_JPA_SHOW_SQL: ${SPRING_JPA_SHOW_SQL:-false}
+      
+      # Redis Configuration
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      SPRING_DATA_REDIS_TIMEOUT: 2000ms
+      SPRING_CACHE_TYPE: redis
+      SPRING_CACHE_REDIS_TIME_TO_LIVE: 600000
+      
+      # Eureka Configuration
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      
+      # gRPC Configuration
+      GRPC_SERVER_PORT: 9090
+      
+      # JWT Configuration
+      JWT_SECRET: ${JWT_SECRET:-FoodHub360SecretKeyForJWTTokenGenerationAndValidationMustBeAtLeast256Bits}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
+      
+      # Jasypt Configuration
+      JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:-FoodHub360EncryptionKey}
+      
+      # Logging
+      LOGGING_LEVEL_COM_FOODHUB_CUSTOMER: ${LOG_LEVEL:-INFO}
+      
+      # Java Options
+      JAVA_OPTS: ${JAVA_OPTS:--Xmx512m -Xms256m}
     networks:
       - foodhub-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 768M
+        reservations:
+          cpus: '0.5'
+          memory: 384M
 
   order-service:
-    build: ./foodhub-360/order-service
+    build:
+      context: ./foodhub-360
+      dockerfile: order-service/Dockerfile
+    container_name: foodhub-order-service
     ports:
-      - "8083:8083"
+      - "${ORDER_SERVICE_PORT:-8083}:8083"
     depends_on:
-      - mongodb
-      - redis
-      - eureka-server
-      - customer-service
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      customer-service:
+        condition: service_healthy
     environment:
-      SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/order_db
-      SPRING_REDIS_HOST: redis
+      # Spring Application
+      SPRING_APPLICATION_NAME: order-service
+      SERVER_PORT: 8083
+      
+      # MongoDB Configuration
+      SPRING_DATA_MONGODB_URI: ${SPRING_DATA_MONGODB_URI:-mongodb://mongodb:27017/${MONGO_DB:-order_db}}
+      
+      # Redis Configuration
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      SPRING_DATA_REDIS_TIMEOUT: 2000ms
+      SPRING_CACHE_TYPE: redis
+      SPRING_CACHE_REDIS_TIME_TO_LIVE: 600000
+      
+      # Eureka Configuration
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      
+      # Customer Service Configuration
       CUSTOMER_SERVICE_URL: http://customer-service:8081
+      GRPC_CLIENT_CUSTOMER_SERVICE_ADDRESS: static://customer-service:9090
+      
+      # JWT Configuration
+      JWT_SECRET: ${JWT_SECRET:-FoodHub360SecretKeyForJWTTokenGenerationAndValidationMustBeAtLeast256Bits}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
+      
+      # Logging
+      LOGGING_LEVEL_COM_FOODHUB_ORDER: ${LOG_LEVEL:-INFO}
+      
+      # Java Options
+      JAVA_OPTS: ${JAVA_OPTS:--Xmx512m -Xms256m}
     networks:
       - foodhub-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8083/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 768M
+        reservations:
+          cpus: '0.5'
+          memory: 384M
+
+  frontend:
+    build:
+      context: ./foodhub-360/frontend
+      dockerfile: Dockerfile
+    container_name: foodhub-frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      customer-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+    networks:
+      - foodhub-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/"]
+      interval: 30s
+      timeout: 10s
+      start_period: 40s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
 
 volumes:
+  # PostgreSQL data volume - persistent storage for customer database
+  # Location: Docker managed volume (use 'docker volume inspect foodhub360_postgres_data' to find path)
   postgres_data:
+    driver: local
+    name: foodhub360_postgres_data
+  # PostgreSQL backup volume - for database backups
+  postgres_backup:
+    driver: local
+    name: foodhub360_postgres_backup
+  # MongoDB data volume - persistent storage for order database
   mongo_data:
+    driver: local
+    name: foodhub360_mongo_data
+  # MongoDB backup volume - for database backups
+  mongo_backup:
+    driver: local
+    name: foodhub360_mongo_backup
+  # MongoDB config volume - for MongoDB configuration files
+  mongo_config:
+    driver: local
+    name: foodhub360_mongo_config
+  # Redis data volume - persistent storage for cache
+  redis_data:
+    driver: local
+    name: foodhub360_redis_data
+  # Redis backup volume - for cache backups
+  redis_backup:
+    driver: local
+    name: foodhub360_redis_backup
 
 networks:
   foodhub-network:
