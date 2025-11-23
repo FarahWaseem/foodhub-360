@@ -37,14 +37,12 @@
 
     <build>
   <plugins>
+    <!-- Maven Compiler Plugin (version and config managed in parent) -->
     <plugin>
       <groupId>org.apache.maven.plugins</groupId>
       <artifactId>maven-compiler-plugin</artifactId>
-      <version>3.11.0</version>
-      <configuration>
-        <release>21</release>   <!-- target Java 21 -->
-      </configuration>
     </plugin>
+    <!-- Spring Boot Maven Plugin (managed in parent) -->
     <plugin>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-maven-plugin</artifactId>
