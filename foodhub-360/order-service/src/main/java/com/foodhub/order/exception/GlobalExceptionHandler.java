@@ -2,6 +2,10 @@ package com.foodhub.order.exception;
 
 import com.foodhub.order.dto.ErrorResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.mongodb.UncategorizedMongoDbException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -18,23 +22,65 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
+/**
+ * Global exception handler for Order Service
+ * Provides centralized exception handling with unified error response format
+ */
 @Slf4j
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
+    /**
+     * Extracts or generates a request ID for tracing
+     */
+    private String getOrGenerateRequestId(HttpServletRequest request) {
+        String requestId = request.getHeader("X-Request-Id");
+        if (requestId == null || requestId.isEmpty()) {
+            requestId = UUID.randomUUID().toString();
+        }
+        // Store in MDC for logging
+        MDC.put("requestId", requestId);
+        return requestId;
+    }
+
+    /**
+     * Creates a standardized error response
+     */
+    private ErrorResponse buildErrorResponse(
+            HttpStatus status,
+            String error,
+            String errorCode,
+            String message,
+            HttpServletRequest request) {
+        String requestId = getOrGenerateRequestId(request);
+        return ErrorResponse.builder()
+                .timestamp(LocalDateTime.now())
+                .status(status.value())
+                .error(error)
+                .errorCode(errorCode)
+                .message(message)
+                .path(request.getRequestURI())
+                .requestId(requestId)
+                .build();
+    }
+
     @ExceptionHandler(OrderNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleOrderNotFoundException(
             OrderNotFoundException ex, HttpServletRequest request) {
-        log.error("Order not found: {}", ex.getMessage());
+        ErrorCode errorCode = ex.getErrorCode();
+        String requestId = getOrGenerateRequestId(request);
         
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.NOT_FOUND.value())
-                .error("Order Not Found")
-                .message(ex.getMessage())
-                .path(request.getRequestURI())
-                .build();
+        log.error("Order not found - ErrorCode: {}, Message: {}, Path: {}, Method: {}, RequestId: {}", 
+                errorCode.getCode(), ex.getMessage(), request.getRequestURI(), request.getMethod(), requestId);
+        
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.NOT_FOUND,
+                "Order Not Found",
+                errorCode.getCode(),
+                ex.getMessage(),
+                request);
         
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
     }
@@ -42,23 +88,144 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(CustomerNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleCustomerNotFoundException(
             CustomerNotFoundException ex, HttpServletRequest request) {
-        log.error("Customer not found: {}", ex.getMessage());
+        ErrorCode errorCode = ex.getErrorCode();
+        String requestId = getOrGenerateRequestId(request);
         
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.NOT_FOUND.value())
-                .error("Customer Not Found")
-                .message(ex.getMessage())
-                .path(request.getRequestURI())
-                .build();
+        log.error("Customer not found - ErrorCode: {}, Message: {}, Path: {}, Method: {}, RequestId: {}", 
+                errorCode.getCode(), ex.getMessage(), request.getRequestURI(), request.getMethod(), requestId);
+        
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.NOT_FOUND,
+                "Customer Not Found",
+                errorCode.getCode(),
+                ex.getMessage(),
+                request);
         
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+    }
+
+    @ExceptionHandler(ValidationException.class)
+    public ResponseEntity<ErrorResponse> handleValidationException(
+            ValidationException ex, HttpServletRequest request) {
+        ErrorCode errorCode = ex.getErrorCode();
+        String requestId = getOrGenerateRequestId(request);
+        
+        log.error("Validation exception - ErrorCode: {}, Message: {}, Path: {}, Method: {}, RequestId: {}", 
+                errorCode.getCode(), ex.getMessage(), request.getRequestURI(), request.getMethod(), requestId);
+        
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.BAD_REQUEST,
+                "Validation Failed",
+                errorCode.getCode(),
+                ex.getMessage(),
+                request);
+        
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+    }
+
+    @ExceptionHandler(DatabaseException.class)
+    public ResponseEntity<ErrorResponse> handleDatabaseException(
+            DatabaseException ex, HttpServletRequest request) {
+        ErrorCode errorCode = ex.getErrorCode();
+        String requestId = getOrGenerateRequestId(request);
+        
+        log.error("Database exception - ErrorCode: {}, Message: {}, Path: {}, Method: {}, RequestId: {}, Cause: {}", 
+                errorCode.getCode(), ex.getMessage(), request.getRequestURI(), request.getMethod(), requestId,
+                ex.getCause() != null ? ex.getCause().getMessage() : "N/A", ex);
+        
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Database Error",
+                errorCode.getCode(),
+                ex.getMessage(),
+                request);
+        
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+    }
+
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleServiceUnavailableException(
+            ServiceUnavailableException ex, HttpServletRequest request) {
+        ErrorCode errorCode = ex.getErrorCode();
+        String requestId = getOrGenerateRequestId(request);
+        
+        log.error("Service unavailable - ErrorCode: {}, Message: {}, Path: {}, Method: {}, RequestId: {}", 
+                errorCode.getCode(), ex.getMessage(), request.getRequestURI(), request.getMethod(), requestId);
+        
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Service Unavailable",
+                errorCode.getCode(),
+                ex.getMessage(),
+                request);
+        
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(errorResponse);
+    }
+
+    @ExceptionHandler(UncategorizedMongoDbException.class)
+    public ResponseEntity<ErrorResponse> handleUncategorizedMongoDbException(
+            UncategorizedMongoDbException ex, HttpServletRequest request) {
+        String requestId = getOrGenerateRequestId(request);
+        
+        log.error("MongoDB exception - Path: {}, Method: {}, RequestId: {}, Cause: {}", 
+                request.getRequestURI(), request.getMethod(), requestId,
+                ex.getCause() != null ? ex.getCause().getMessage() : "N/A", ex);
+        
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Database Error",
+                ErrorCode.DATABASE_ERROR.getCode(),
+                "MongoDB operation failed",
+                request);
+        
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrityViolationException(
+            DataIntegrityViolationException ex, HttpServletRequest request) {
+        String requestId = getOrGenerateRequestId(request);
+        
+        log.error("Data integrity violation - Path: {}, Method: {}, RequestId: {}, Cause: {}", 
+                request.getRequestURI(), request.getMethod(), requestId,
+                ex.getCause() != null ? ex.getCause().getMessage() : "N/A", ex);
+        
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.CONFLICT,
+                "Data Integrity Violation",
+                ErrorCode.DATA_INTEGRITY_VIOLATION.getCode(),
+                "Data integrity constraint violation occurred",
+                request);
+        
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
+    }
+
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<ErrorResponse> handleDataAccessException(
+            DataAccessException ex, HttpServletRequest request) {
+        String requestId = getOrGenerateRequestId(request);
+        
+        log.error("Data access exception - Path: {}, Method: {}, RequestId: {}, Cause: {}", 
+                request.getRequestURI(), request.getMethod(), requestId,
+                ex.getCause() != null ? ex.getCause().getMessage() : "N/A", ex);
+        
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Database Error",
+                ErrorCode.DATABASE_ERROR.getCode(),
+                "Database operation failed",
+                request);
+        
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationExceptions(
             MethodArgumentNotValidException ex, HttpServletRequest request) {
-        log.error("Validation error: {}", ex.getMessage());
+        String requestId = getOrGenerateRequestId(request);
+        
+        log.error("Validation error - Path: {}, Method: {}, RequestId: {}, ErrorCount: {}", 
+                request.getRequestURI(), request.getMethod(), requestId, ex.getBindingResult().getErrorCount());
         
         List<ErrorResponse.ValidationError> validationErrors = new ArrayList<>();
         ex.getBindingResult().getAllErrors().forEach(error -> {
@@ -73,14 +240,13 @@ public class GlobalExceptionHandler {
                     .build());
         });
         
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error("Validation Failed")
-                .message("Request validation failed")
-                .path(request.getRequestURI())
-                .validationErrors(validationErrors)
-                .build();
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.BAD_REQUEST,
+                "Validation Failed",
+                ErrorCode.VALIDATION_ERROR.getCode(),
+                "Request validation failed",
+                request);
+        errorResponse.setValidationErrors(validationErrors);
         
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
     }
@@ -88,18 +254,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleTypeMismatch(
             MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
-        log.error("Type mismatch error: {}", ex.getMessage());
+        String requestId = getOrGenerateRequestId(request);
+        
+        log.error("Type mismatch error - Parameter: {}, Required Type: {}, Path: {}, Method: {}, RequestId: {}", 
+                ex.getName(), ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown",
+                request.getRequestURI(), request.getMethod(), requestId);
         
         String message = String.format("Parameter '%s' should be of type %s", 
                 ex.getName(), ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown");
         
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error("Type Mismatch")
-                .message(message)
-                .path(request.getRequestURI())
-                .build();
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.BAD_REQUEST,
+                "Type Mismatch",
+                ErrorCode.TYPE_MISMATCH.getCode(),
+                message,
+                request);
         
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
     }
@@ -107,17 +276,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<ErrorResponse> handleMissingParameter(
             MissingServletRequestParameterException ex, HttpServletRequest request) {
-        log.error("Missing parameter error: {}", ex.getMessage());
+        String requestId = getOrGenerateRequestId(request);
+        
+        log.error("Missing parameter error - Parameter: {}, Path: {}, Method: {}, RequestId: {}", 
+                ex.getParameterName(), request.getRequestURI(), request.getMethod(), requestId);
         
         String message = String.format("Required parameter '%s' is missing", ex.getParameterName());
         
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error("Missing Parameter")
-                .message(message)
-                .path(request.getRequestURI())
-                .build();
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.BAD_REQUEST,
+                "Missing Parameter",
+                ErrorCode.MISSING_PARAMETER.getCode(),
+                message,
+                request);
         
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
     }
@@ -125,15 +296,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleHttpMessageNotReadable(
             HttpMessageNotReadableException ex, HttpServletRequest request) {
-        log.error("Message not readable error: {}", ex.getMessage());
+        String requestId = getOrGenerateRequestId(request);
         
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error("Invalid Request Body")
-                .message("Request body is malformed or invalid")
-                .path(request.getRequestURI())
-                .build();
+        log.error("Message not readable error - Path: {}, Method: {}, RequestId: {}, Cause: {}", 
+                request.getRequestURI(), request.getMethod(), requestId,
+                ex.getCause() != null ? ex.getCause().getMessage() : "N/A");
+        
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.BAD_REQUEST,
+                "Invalid Request Body",
+                ErrorCode.INVALID_REQUEST_BODY.getCode(),
+                "Request body is malformed or invalid",
+                request);
         
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
     }
@@ -141,18 +315,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMethodNotSupported(
             HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
-        log.error("Method not supported error: {}", ex.getMessage());
+        String requestId = getOrGenerateRequestId(request);
+        
+        log.error("Method not supported error - Method: {}, Supported: {}, Path: {}, RequestId: {}", 
+                ex.getMethod(), ex.getSupportedHttpMethods(), request.getRequestURI(), requestId);
         
         String message = String.format("Method '%s' is not supported. Supported methods: %s",
                 ex.getMethod(), ex.getSupportedHttpMethods());
         
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.METHOD_NOT_ALLOWED.value())
-                .error("Method Not Allowed")
-                .message(message)
-                .path(request.getRequestURI())
-                .build();
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.METHOD_NOT_ALLOWED,
+                "Method Not Allowed",
+                ErrorCode.METHOD_NOT_ALLOWED.getCode(),
+                message,
+                request);
         
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).body(errorResponse);
     }
@@ -160,15 +336,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoHandlerFoundException.class)
     public ResponseEntity<ErrorResponse> handleNoHandlerFound(
             NoHandlerFoundException ex, HttpServletRequest request) {
-        log.error("No handler found error: {}", ex.getMessage());
+        String requestId = getOrGenerateRequestId(request);
         
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.NOT_FOUND.value())
-                .error("Not Found")
-                .message("The requested endpoint was not found")
-                .path(request.getRequestURI())
-                .build();
+        log.error("No handler found error - Path: {}, Method: {}, RequestId: {}", 
+                request.getRequestURI(), request.getMethod(), requestId);
+        
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.NOT_FOUND,
+                "Not Found",
+                ErrorCode.ENDPOINT_NOT_FOUND.getCode(),
+                "The requested endpoint was not found",
+                request);
         
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
     }
@@ -176,17 +354,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(
             Exception ex, HttpServletRequest request) {
-        log.error("Unexpected error occurred: ", ex);
+        String requestId = getOrGenerateRequestId(request);
         
-        ErrorResponse errorResponse = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
-                .error("Internal Server Error")
-                .message("An unexpected error occurred. Please try again later.")
-                .path(request.getRequestURI())
-                .build();
+        log.error("Unexpected error occurred - Path: {}, Method: {}, RequestId: {}, Exception: {}, Cause: {}", 
+                request.getRequestURI(), request.getMethod(), requestId, ex.getClass().getSimpleName(),
+                ex.getCause() != null ? ex.getCause().getMessage() : "N/A", ex);
+        
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Internal Server Error",
+                ErrorCode.INTERNAL_SERVER_ERROR.getCode(),
+                "An unexpected error occurred. Please try again later.",
+                request);
         
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
     }
 }
-

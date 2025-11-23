@@ -1,0 +1,45 @@
+# Production Configuration
+server:
+  port: 8083
+  ssl:
+    enabled: true
+    key-store: classpath:keystore.p12
+    key-store-password: ${SSL_KEYSTORE_PASSWORD:changeit}
+    key-store-type: PKCS12
+    key-alias: foodhub360
+    protocol: TLS
+    enabled-protocols: TLSv1.2,TLSv1.3
+
+spring:
+  application:
+    name: order-service
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/order_db}
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+
+# JWT Configuration - Use environment variables in production
+jwt:
+  secret: ${JWT_SECRET:FoodHub360SecretKeyForJWTTokenGenerationAndValidationMustBeAtLeast256Bits}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+# CORS Configuration - Production origins only
+cors:
+  allowed-origins:
+    - https://foodhub.com
+    - https://www.foodhub.com
+
+# Rate Limiting Configuration - Stricter in production
+rate-limit:
+  capacity: 50
+  refill-tokens: 50
+  refill-duration: PT1M
+
+logging:
+  level:
+    com.foodhub.order: INFO
+    org.springframework.security: WARN
+

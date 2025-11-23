@@ -13,7 +13,7 @@ import com.foodhub.customer.enums.AddressType;
 @Builder
 public class CustomerAddress {
     @Id
-    @GeneratedValue(generator = "UUID")
+    @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
 
     @ManyToOne(fetch = FetchType.LAZY)

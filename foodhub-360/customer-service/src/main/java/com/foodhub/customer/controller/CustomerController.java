@@ -5,6 +5,7 @@ import com.foodhub.customer.service.CustomerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
@@ -12,7 +13,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/customers")
-@CrossOrigin(origins = "*")
 @RequiredArgsConstructor
 public class CustomerController {
 
@@ -24,11 +24,13 @@ public class CustomerController {
     }
 
     @GetMapping("/{customerId}")
+    @PreAuthorize("hasRole('ADMIN') or (hasRole('CUSTOMER') and authentication.name == #customerId)")
     public ResponseEntity<CustomerResponse> getCustomer(@PathVariable String customerId) {
         return ResponseEntity.ok(customerService.getCustomer(customerId));
     }
 
     @PutMapping("/{customerId}/loyalty")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<CustomerResponse> updateLoyaltyPoints(
             @PathVariable String customerId,
             @RequestParam Integer points) {
@@ -36,6 +38,7 @@ public class CustomerController {
     }
 
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<CustomerResponse>> getAllCustomers() {
         return ResponseEntity.ok(customerService.getAllCustomers());
     }

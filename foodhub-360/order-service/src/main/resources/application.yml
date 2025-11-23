@@ -21,7 +21,7 @@ eureka:
 
 customer:
   service:
-    url: http://customer-service
+    url: http://localhost:8081
 
 logging:
   level:
@@ -59,3 +59,22 @@ info:
     name: Order Service
     description: FoodHub 360 Order Service
     version: 0.0.1-SNAPSHOT
+
+# JWT Configuration
+jwt:
+  secret: FoodHub360SecretKeyForJWTTokenGenerationAndValidationMustBeAtLeast256Bits
+  expiration: 86400000 # 24 hours in milliseconds
+
+# CORS Configuration
+cors:
+  allowed-origins:
+    - http://localhost:3000
+    - http://localhost:8080
+    - https://foodhub.com
+    - https://www.foodhub.com
+
+# Rate Limiting Configuration
+rate-limit:
+  capacity: 100
+  refill-tokens: 100
+  refill-duration: PT1M # 1 minute

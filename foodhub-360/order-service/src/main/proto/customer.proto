@@ -36,7 +36,3 @@ string registrationDate = 5;
 int32 loyaltyPoints = 6;
 string membershipLevel = 7;
 }
-
-
-
-

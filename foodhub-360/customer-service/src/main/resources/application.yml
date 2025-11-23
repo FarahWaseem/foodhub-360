@@ -33,6 +33,11 @@ eureka:
 logging:
   level:
     com.foodhub.customer: DEBUG
+  file:
+    name: customer-service.log
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
 
 grpc:
   server:
@@ -64,3 +69,28 @@ info:
     name: Customer Service
     description: FoodHub 360 Customer Service
     version: 0.0.1-SNAPSHOT
+
+# JWT Configuration
+jwt:
+  secret: FoodHub360SecretKeyForJWTTokenGenerationAndValidationMustBeAtLeast256Bits
+  expiration: 86400000 # 24 hours in milliseconds
+
+# Jasypt Encryption Configuration
+jasypt:
+  encryptor:
+    password: ${JASYPT_ENCRYPTOR_PASSWORD:FoodHub360EncryptionKey}
+    algorithm: PBEWithMD5AndDES
+
+# CORS Configuration
+cors:
+  allowed-origins:
+    - http://localhost:3000
+    - http://localhost:8080
+    - https://foodhub.com
+    - https://www.foodhub.com
+
+# Rate Limiting Configuration
+rate-limit:
+  capacity: 100
+  refill-tokens: 100
+  refill-duration: PT1M # 1 minute
