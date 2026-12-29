@@ -25,7 +25,7 @@ A restaurant ordering system built as Spring Boot microservices, with a React fr
 
 - Sign-in with JWT, BCrypt password hashing and role checks
 - Redis cache for customers, orders and restaurant data, cleared when the data changes
-- Prices, tax and delivery fee calculated on the server
+- Order total, tax and delivery fee calculated on the server
 - Loyalty levels from Bronze to Platinum, based on points
 - Input validation and one error format for all endpoints
 - API documentation with Swagger UI
@@ -67,6 +67,7 @@ The integration tests start PostgreSQL with Testcontainers, so Docker must be ru
 
 - The restaurant and admin screens show sample data. Accounts and orders use the real services.
 - `restaurant-service` isn't part of the Docker Compose setup yet.
+- Item prices come with the order request. The order service doesn't check them against the menu yet.
 - Payment methods are saved with the order, but no payment is taken.
 - Any signed-in customer who knows an order's ID can open that order.
 - Endpoints under `/internal` have no sign-in check, so they must stay inside the private network.
