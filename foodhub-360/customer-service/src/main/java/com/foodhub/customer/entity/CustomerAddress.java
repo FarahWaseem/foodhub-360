@@ -39,5 +39,6 @@ public class CustomerAddress {
         this.type = type;
         this.street = street;
         this.city = city;
+        this.isDefault = false;
     }
 }

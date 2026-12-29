@@ -1,5 +1,6 @@
 package com.foodhub.order.dto;
 
+import java.io.Serializable;
 import lombok.*;
 import java.math.BigDecimal;
 
@@ -7,7 +8,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class OrderItemResponse {
+public class OrderItemResponse implements Serializable {
     private String itemId;
     private String name;
     private Integer quantity;

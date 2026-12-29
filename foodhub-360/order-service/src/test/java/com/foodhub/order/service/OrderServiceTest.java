@@ -6,6 +6,7 @@ import com.foodhub.order.dto.CustomerDto;
 import com.foodhub.order.dto.DeliveryAddressRequest;
 import com.foodhub.order.dto.OrderItemRequest;
 import com.foodhub.order.dto.OrderResponse;
+import com.foodhub.order.entity.DeliveryAddress;
 import com.foodhub.order.entity.Order;
 import com.foodhub.order.enums.OrderStatus;
 import com.foodhub.order.enums.PaymentMethod;
@@ -50,6 +51,7 @@ class OrderServiceTest {
 
         order = new Order("cust-123", "rest-001", "branch-001");
         order.setOrderId("order-123");
+        order.setDeliveryAddress(new DeliveryAddress("123 Main Street", "Gaza", "+972599123456"));
 
         // Set up createRequest
         createRequest = new CreateOrderRequest();
@@ -81,9 +83,9 @@ class OrderServiceTest {
         // Set up delivery address
         DeliveryAddressRequest deliveryAddress = new DeliveryAddressRequest();
         deliveryAddress.setStreet("123 Main Street");
-        deliveryAddress.setCity("Tel Aviv");
+        deliveryAddress.setCity("Gaza");
         deliveryAddress.setPostalCode("12345");
-        deliveryAddress.setPhone("050-1234567");
+        deliveryAddress.setPhone("+972599123456");
         createRequest.setDeliveryAddress(deliveryAddress);
     }
 
@@ -91,16 +93,17 @@ class OrderServiceTest {
     void createOrder_Success() {
         // Given
         when(customerServiceClient.getCustomer("cust-123")).thenReturn(customerDto);
-        when(orderRepository.save(any(Order.class))).thenReturn(order);
+        when(orderRepository.save(any(Order.class))).thenAnswer(call -> call.getArgument(0));
 
         // When
         OrderResponse response = orderService.createOrder(createRequest);
 
         // Then
-        assertNotNull(response);
-        assertEquals(order.getOrderId(), response.getOrderId());
-        verify(customerServiceClient).getCustomer("cust-123");
-        verify(orderRepository).save(any(Order.class));
+        // 60.00 for the items, 9.00 tax and 5.00 delivery
+        assertEquals(0, new BigDecimal("74.00").compareTo(response.getTotal()));
+        assertEquals(OrderStatus.PENDING, response.getStatus());
+        assertEquals(2, response.getItems().size());
+        verify(customerServiceClient).updateLoyaltyPoints("cust-123", 74);
     }
 
     @Test

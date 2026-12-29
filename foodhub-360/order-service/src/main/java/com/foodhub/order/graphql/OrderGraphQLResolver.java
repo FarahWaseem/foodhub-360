@@ -4,34 +4,42 @@ import com.foodhub.order.dto.CreateOrderRequest;
 import com.foodhub.order.dto.OrderResponse;
 import com.foodhub.order.enums.OrderStatus;
 import com.foodhub.order.service.OrderService;
-import graphql.kickstart.tools.GraphQLMutationResolver;
-import graphql.kickstart.tools.GraphQLQueryResolver;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.graphql.data.method.annotation.Argument;
+import org.springframework.graphql.data.method.annotation.MutationMapping;
+import org.springframework.graphql.data.method.annotation.QueryMapping;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Controller;
 
 import java.util.List;
 
-@Component
-public class OrderGraphQLResolver implements GraphQLQueryResolver, GraphQLMutationResolver {
+/** GraphQL entry points. They follow the same role rules as the REST controller. */
+@Controller
+@RequiredArgsConstructor
+public class OrderGraphQLResolver {
 
-    @Autowired
-    private OrderService orderService;
+    private final OrderService orderService;
 
-    // Query resolvers
-    public OrderResponse order(String orderId) {
+    @QueryMapping
+    public OrderResponse order(@Argument String orderId) {
         return orderService.getOrder(orderId);
     }
 
-    public List<OrderResponse> customerOrders(String customerId) {
+    @QueryMapping
+    @PreAuthorize("hasRole('ADMIN') or authentication.name == #customerId")
+    public List<OrderResponse> customerOrders(@Argument String customerId) {
         return orderService.getCustomerOrders(customerId);
     }
 
+    @QueryMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESTAURANT_OWNER')")
     public List<OrderResponse> orders() {
         return orderService.getAllOrders();
     }
 
-    // Mutation resolvers
-    public OrderResponse createOrder(CreateOrderInput input) {
+    @MutationMapping
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+    public OrderResponse createOrder(@Argument CreateOrderInput input) {
         CreateOrderRequest request = new CreateOrderRequest();
         request.setCustomerId(input.getCustomerId());
         request.setRestaurantId(input.getRestaurantId());
@@ -40,15 +48,20 @@ public class OrderGraphQLResolver implements GraphQLQueryResolver, GraphQLMutati
         request.setDeliveryAddress(input.getDeliveryAddress());
         request.setPaymentMethod(input.getPaymentMethod());
         request.setNotes(input.getNotes());
-        
+
         return orderService.createOrder(request);
     }
 
-    public OrderResponse updateOrderStatus(String orderId, OrderStatus status, String note) {
+    @MutationMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'RESTAURANT_OWNER', 'DELIVERY_DRIVER')")
+    public OrderResponse updateOrderStatus(
+            @Argument String orderId, @Argument OrderStatus status, @Argument String note) {
         return orderService.updateOrderStatus(orderId, status, note);
     }
 
-    public OrderResponse cancelOrder(String orderId) {
+    @MutationMapping
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+    public OrderResponse cancelOrder(@Argument String orderId) {
         return orderService.cancelOrder(orderId);
     }
 }

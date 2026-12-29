@@ -24,13 +24,15 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     private final CustomerRepository customerRepository;
 
+    /** Finds a customer by email when signing in, or by ID when reading a token. */
     @Override
-    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        Customer customer = customerRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("Customer not found with email: " + email));
+    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+        Customer customer = customerRepository.findByEmail(username)
+                .or(() -> customerRepository.findById(username))
+                .orElseThrow(() -> new UsernameNotFoundException("Customer not found: " + username));
 
         return User.builder()
-                .username(customer.getEmail())
+                .username(customer.getCustomerId())
                 .password(customer.getPasswordHash())
                 .authorities(getAuthorities(customer))
                 .build();

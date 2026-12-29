@@ -1,4 +1,3 @@
-import { customerServiceClient } from './client'
 import { DashboardStats, Order, Restaurant, RestaurantFormData } from '../types'
 
 // Mock data for now - will be replaced with real API calls
@@ -140,7 +139,7 @@ export const adminApi = {
     })
   },
 
-  deleteRestaurant: async (id: string): Promise<void> => {
+  deleteRestaurant: async (_id: string): Promise<void> => {
     // TODO: Replace with real API call
     return new Promise((resolve) => {
       setTimeout(() => {
@@ -204,7 +203,7 @@ export const adminApi = {
     })
   },
 
-  getTopRestaurants: async (limit: number = 10) => {
+  getTopRestaurants: async (limit: number = 10): Promise<any[]> => {
     // TODO: Replace with real API call
     return new Promise((resolve) => {
       setTimeout(() => {

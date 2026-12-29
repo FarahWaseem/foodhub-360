@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Save, Globe, Bell, Shield, Database, Mail } from 'lucide-react'
+import { Save, Globe, Bell, Shield, Database } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 const Settings = () => {

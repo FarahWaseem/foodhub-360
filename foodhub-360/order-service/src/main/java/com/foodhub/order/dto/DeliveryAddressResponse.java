@@ -1,5 +1,6 @@
 package com.foodhub.order.dto;
 
+import java.io.Serializable;
 import lombok.*;
 import com.foodhub.order.entity.DeliveryAddress;
 
@@ -7,7 +8,7 @@ import com.foodhub.order.entity.DeliveryAddress;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class DeliveryAddressResponse {
+public class DeliveryAddressResponse implements Serializable {
     private String street;
     private String city;
     private String postalCode;

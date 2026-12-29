@@ -36,7 +36,7 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 // Public endpoints
-                .requestMatchers("/actuator/**", "/swagger-ui/**", "/v3/api-docs/**", "/graphql", "/graphiql").permitAll()
+                .requestMatchers("/actuator/**", "/swagger-ui/**", "/v3/api-docs/**", "/graphiql").permitAll()
                 // Order endpoints - require authentication
                 .requestMatchers("/api/orders/**").hasAnyRole("CUSTOMER", "ADMIN", "RESTAURANT_OWNER", "DELIVERY_DRIVER")
                 // Admin only endpoints

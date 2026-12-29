@@ -3,7 +3,6 @@ import {
   TrendingUp,
   DollarSign,
   ShoppingBag,
-  Users,
   Calendar,
   Download,
   BarChart3,

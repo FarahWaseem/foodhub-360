@@ -1,5 +1,6 @@
 package com.foodhub.order.dto;
 
+import java.io.Serializable;
 import lombok.*;
 import java.time.LocalDateTime;
 import com.foodhub.order.entity.OrderStatusChange;
@@ -9,7 +10,7 @@ import com.foodhub.order.enums.OrderStatus;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class OrderStatusChangeResponse {
+public class OrderStatusChangeResponse implements Serializable {
     private OrderStatus status;
     private LocalDateTime timestamp;
     private String note;

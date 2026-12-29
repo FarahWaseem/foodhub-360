@@ -1,5 +1,6 @@
 package com.foodhub.order.dto;
 
+import java.io.Serializable;
 import com.foodhub.order.entity.Order;
 import com.foodhub.order.enums.OrderStatus;
 import com.foodhub.order.enums.PaymentMethod;
@@ -14,7 +15,7 @@ import java.util.stream.Collectors;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class OrderResponse {
+public class OrderResponse implements Serializable {
     private String orderId;
     private String customerId;
     private String restaurantId;

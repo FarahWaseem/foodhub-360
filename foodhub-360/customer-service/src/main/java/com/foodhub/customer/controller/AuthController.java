@@ -31,7 +31,8 @@ public class AuthController {
         );
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(request.getEmail());
-        String token = jwtUtil.generateToken(userDetails, "ROLE_CUSTOMER");
+        String role = userDetails.getAuthorities().iterator().next().getAuthority();
+        String token = jwtUtil.generateToken(userDetails, role);
 
         return ResponseEntity.ok(AuthResponse.builder()
             .token(token)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Search, Filter, Eye, RefreshCw } from 'lucide-react'
-import { Order, OrderStatus } from '../../types'
+import { Order } from '../../types'
 import { adminApi } from '../../api/admin'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'

@@ -189,7 +189,7 @@ export default function Checkout() {
                   <input
                     type="radio"
                     {...register('paymentMethod', { required: true })}
-                    value="CREDIT_CARD"
+                    value="CARD"
                     className="ml-3"
                   />
                   <CreditCard className="h-5 w-5 text-gray-600 ml-2" />
@@ -200,7 +200,7 @@ export default function Checkout() {
                   <input
                     type="radio"
                     {...register('paymentMethod', { required: true })}
-                    value="MOBILE_WALLET"
+                    value="WALLET"
                     className="ml-3"
                   />
                   <Wallet className="h-5 w-5 text-gray-600 ml-2" />

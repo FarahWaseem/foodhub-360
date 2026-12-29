@@ -1,5 +1,6 @@
 package com.foodhub.order.exception;
 
+import org.springframework.security.access.AccessDeniedException;
 import com.foodhub.order.dto.ErrorResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
@@ -349,6 +350,15 @@ public class GlobalExceptionHandler {
                 request);
         
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(
+            AccessDeniedException ex, HttpServletRequest request) {
+        ErrorResponse errorResponse = buildErrorResponse(
+                HttpStatus.FORBIDDEN, "Forbidden", "ACCESS_DENIED", "You are not allowed to do this", request);
+
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
     }
 
     @ExceptionHandler(Exception.class)

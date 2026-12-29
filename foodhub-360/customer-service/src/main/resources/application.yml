@@ -2,6 +2,12 @@ server:
   port: 8081
 
 spring:
+  autoconfigure:
+    # gRPC calls stay inside the private network and carry no user token
+    exclude: net.devh.boot.grpc.server.autoconfigure.GrpcServerSecurityAutoConfiguration
+  graphql:
+    graphiql:
+      enabled: true
   application:
     name: customer-service
   datasource:
@@ -43,14 +49,6 @@ grpc:
   server:
     port: 9090    
 
-graphql:
-  servlet:
-    mapping: /graphql
-    enabled: true
-  graphiql:
-    mapping: /graphiql
-    endpoint: /graphql
-    enabled: true
 
 management:
   endpoints:

@@ -1,5 +1,6 @@
 package com.foodhub.customer.dto;
 
+import java.io.Serializable;
 import lombok.*;
 import com.foodhub.customer.entity.Customer;
 import com.foodhub.customer.enums.MembershipLevel;
@@ -11,7 +12,7 @@ import java.util.stream.Collectors;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class CustomerResponse {
+public class CustomerResponse implements Serializable {
     private String customerId;
     private String name;
     private String email;

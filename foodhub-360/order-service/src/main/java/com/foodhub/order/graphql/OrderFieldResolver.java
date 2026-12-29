@@ -3,19 +3,19 @@ package com.foodhub.order.graphql;
 import com.foodhub.order.dto.CustomerDto;
 import com.foodhub.order.dto.OrderResponse;
 import com.foodhub.order.grpc.CustomerGrpcClient;
-import graphql.kickstart.tools.GraphQLResolver;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
+import lombok.RequiredArgsConstructor;
+import org.springframework.graphql.data.method.annotation.SchemaMapping;
+import org.springframework.stereotype.Controller;
 
-// Field resolver to get customer data for orders
-@Component
-public class OrderFieldResolver implements GraphQLResolver<OrderResponse> {
+/** Loads the customer of an order over gRPC, only when the query asks for it. */
+@Controller
+@RequiredArgsConstructor
+public class OrderFieldResolver {
 
-    @Autowired
-    private CustomerGrpcClient customerGrpcClient;
+    private final CustomerGrpcClient customerGrpcClient;
 
+    @SchemaMapping(typeName = "Order", field = "customer")
     public CustomerDto customer(OrderResponse order) {
         return customerGrpcClient.getCustomer(order.getCustomerId());
     }
 }
-

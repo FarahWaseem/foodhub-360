@@ -116,9 +116,8 @@ export enum OrderStatus {
 
 export enum PaymentMethod {
   CASH = 'CASH',
-  CREDIT_CARD = 'CREDIT_CARD',
-  DEBIT_CARD = 'DEBIT_CARD',
-  MOBILE_WALLET = 'MOBILE_WALLET',
+  CARD = 'CARD',
+  WALLET = 'WALLET',
 }
 
 export enum PaymentStatus {

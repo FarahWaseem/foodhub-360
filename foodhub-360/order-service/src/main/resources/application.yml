@@ -1,6 +1,9 @@
 server:
   port: 8083
 spring:
+  graphql:
+    graphiql:
+      enabled: true
   application:
     name: order-service
   data:
@@ -30,17 +33,9 @@ logging:
 grpc:
   client:
     customer-service:
-      address: 'static://localhost:9090'
+      address: ${CUSTOMER_GRPC_ADDRESS:static://localhost:9090}
       negotiationType: plaintext
 
-graphql:
-  servlet:
-    mapping: /graphql
-    enabled: true
-  graphiql:
-    mapping: /graphiql
-    endpoint: /graphql
-    enabled: true
 
 management:
   endpoints:

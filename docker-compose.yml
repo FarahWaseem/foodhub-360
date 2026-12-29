@@ -40,8 +40,8 @@ services:
     container_name: foodhub-mongodb
     environment:
       MONGO_INITDB_DATABASE: ${MONGO_DB:-order_db}
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-password}
     ports:
       - "${MONGODB_PORT:-27017}:27017"
     volumes:
@@ -256,7 +256,7 @@ services:
       SERVER_PORT: 8083
       
       # MongoDB Configuration
-      SPRING_DATA_MONGODB_URI: ${SPRING_DATA_MONGODB_URI:-mongodb://mongodb:27017/${MONGO_DB:-order_db}}
+      SPRING_DATA_MONGODB_URI: mongodb://${MONGO_ROOT_USERNAME:-admin}:${MONGO_ROOT_PASSWORD:-password}@mongodb:27017/${MONGO_DB:-order_db}?authSource=admin
       
       # Redis Configuration
       SPRING_DATA_REDIS_HOST: redis
@@ -272,7 +272,7 @@ services:
       
       # Customer Service Configuration
       CUSTOMER_SERVICE_URL: http://customer-service:8081
-      GRPC_CLIENT_CUSTOMER_SERVICE_ADDRESS: static://customer-service:9090
+      CUSTOMER_GRPC_ADDRESS: static://customer-service:9090
       
       # JWT Configuration
       JWT_SECRET: ${JWT_SECRET:-FoodHub360SecretKeyForJWTTokenGenerationAndValidationMustBeAtLeast256Bits}

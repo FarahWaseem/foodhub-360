@@ -1,5 +1,6 @@
 package com.foodhub.customer.dto;
 
+import java.io.Serializable;
 import lombok.*;
 import com.foodhub.customer.entity.CustomerAddress;
 import com.foodhub.customer.enums.AddressType;
@@ -8,7 +9,7 @@ import com.foodhub.customer.enums.AddressType;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class AddressResponse {
+public class AddressResponse implements Serializable {
     private String id;
     private AddressType type;
     private String street;

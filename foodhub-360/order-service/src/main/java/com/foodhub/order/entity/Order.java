@@ -68,6 +68,11 @@ public class Order {
         this.customerId = customerId;
         this.restaurantId = restaurantId;
         this.branchId = branchId;
+        // @Builder.Default values apply only to the builder, so set them here too
+        this.items = new ArrayList<>();
+        this.status = OrderStatus.PENDING;
+        this.currency = "ILS";
+        this.timeline = new ArrayList<>();
         this.timeline.add(new OrderStatusChange(OrderStatus.PENDING, LocalDateTime.now(), "Order received"));
     }
 }
